@@ -3,6 +3,9 @@ import { config } from './config.js';
 import { GrantEvaluator } from './agents/grant-evaluator.js';
 import { CodeAuditor } from './agents/code-auditor.js';
 import { createUmiInstance, getWalletAddress, verifyAgentRegistration } from './solana.js';
+import { paymentMiddleware } from '@x402/express';
+import { x402ResourceServer, HTTPFacilitatorClient } from '@x402/core/server';
+import { ExactSvmScheme } from '@x402/svm/exact/server';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -25,58 +28,60 @@ try {
   }
 } catch {}
 
-// --- x402 Payment Middleware ---
-// The x402 middleware intercepts requests and requires payment before granting access.
-// For the demo, we implement a simplified version that shows the full x402 flow.
-// In production, this uses Coinbase's facilitator for real payment settlement.
+// --- x402 Payment Configuration ---
+const PAYMENT_PRICE = '$0.01'; // $0.01 USDC per request
+const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1' as const;
+const FACILITATOR_URL = 'https://x402.org/facilitator';
 
-const PAYMENT_PRICE = '0.01'; // $0.01 USDC per request
-
-function createPaymentRequiredResponse(endpoint: string, walletAddress: string) {
-  return {
-    x402Version: 2,
-    error: 'Payment Required',
-    resource: {
-      url: endpoint,
-      description: 'AI Agent Service - pay to access',
-      mimeType: 'application/json',
-    },
-    accepts: [{
-      scheme: 'exact',
-      network: config.x402Network,
-      asset: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', // USDC devnet
-      amount: '10000', // 0.01 USDC (6 decimals)
-      payTo: walletAddress,
-      maxTimeoutSeconds: 300,
-      extra: {},
-    }],
-  };
-}
-
-// x402 payment check middleware for protected routes
-function requirePayment(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const paymentHeader = req.headers['x-402-payment'] || req.headers['x-payment'];
-
-  if (!paymentHeader) {
-    // Return 402 Payment Required with x402 payment requirements
-    const walletAddress = config.solana.privateKey
-      ? (() => { try { return getWalletAddress(createUmiInstance()); } catch { return 'WALLET_NOT_CONFIGURED'; } })()
-      : 'WALLET_NOT_CONFIGURED';
-
-    return res.status(402).json(createPaymentRequiredResponse(req.originalUrl, walletAddress));
+// Get wallet address for receiving payments
+let walletAddress = 'WALLET_NOT_CONFIGURED';
+try {
+  if (config.solana.privateKey) {
+    walletAddress = getWalletAddress(createUmiInstance());
   }
+} catch {}
 
-  // In production: verify payment via facilitator, then settle after response
-  // For hackathon demo: accept the payment header as proof of intent
-  // The x402 flow is: client signs tx -> sends in header -> server verifies -> serves content -> settles
-  console.log(`[x402] Payment received for ${req.originalUrl}`);
-  (req as any).paymentVerified = true;
-  next();
-}
+// Setup x402 payment middleware with real facilitator + Solana scheme
+const facilitatorClient = new HTTPFacilitatorClient({ url: FACILITATOR_URL });
+const resourceServer = new x402ResourceServer(facilitatorClient)
+  .register(SOLANA_DEVNET, new ExactSvmScheme());
+
+// x402 protected routes configuration
+const x402Routes = {
+  'POST /api/agents/grant-evaluator/evaluate': {
+    accepts: {
+      scheme: 'exact' as const,
+      price: PAYMENT_PRICE,
+      network: SOLANA_DEVNET,
+      payTo: walletAddress,
+    },
+    description: 'AI Grant Evaluator — analyzes GitHub repos for funding worthiness',
+    mimeType: 'application/json',
+  },
+  'POST /api/agents/code-auditor/audit': {
+    accepts: {
+      scheme: 'exact' as const,
+      price: PAYMENT_PRICE,
+      network: SOLANA_DEVNET,
+      payTo: walletAddress,
+    },
+    description: 'AI Code Auditor — security and quality audit for repositories',
+    mimeType: 'application/json',
+  },
+};
+
+// Apply x402 payment middleware (handles 402 responses, payment verification, settlement)
+app.use(paymentMiddleware(
+  x402Routes,
+  resourceServer,
+  { appName: 'AgentForge', testnet: true },
+  undefined,
+  true, // sync facilitator on start to discover supported payment schemes
+));
 
 // --- API Routes ---
 
-// Health check
+// Health check / platform info
 app.get('/', (_req, res) => {
   res.json({
     name: 'AgentForge Platform',
@@ -86,13 +91,13 @@ app.get('/', (_req, res) => {
       {
         name: 'Grant Evaluator',
         endpoint: '/api/agents/grant-evaluator/evaluate',
-        price: `${PAYMENT_PRICE} USDC`,
+        price: PAYMENT_PRICE,
         description: 'Evaluates GitHub repos for grant funding worthiness',
       },
       {
         name: 'Code Auditor',
         endpoint: '/api/agents/code-auditor/audit',
-        price: `${PAYMENT_PRICE} USDC`,
+        price: PAYMENT_PRICE,
         description: 'Security and quality audit for code repositories',
       },
     ],
@@ -104,9 +109,11 @@ app.get('/', (_req, res) => {
     })),
     x402: {
       protocol: 'HTTP 402 Payment Required',
-      network: config.x402Network,
+      network: SOLANA_DEVNET,
+      facilitator: FACILITATOR_URL,
       paymentAsset: 'USDC (devnet)',
       pricePerRequest: PAYMENT_PRICE,
+      payTo: walletAddress,
     },
   });
 });
@@ -139,10 +146,10 @@ app.get('/api/agents/:assetAddress/verify', async (req, res) => {
   }
 });
 
-// --- PAID ENDPOINTS (x402 protected) ---
+// --- PAID ENDPOINTS (x402 protected by middleware above) ---
 
-// Grant Evaluator - evaluate a repo
-app.post('/api/agents/grant-evaluator/evaluate', requirePayment, async (req, res) => {
+// Grant Evaluator
+app.post('/api/agents/grant-evaluator/evaluate', async (req, res) => {
   try {
     const { repoUrl, additionalContext } = req.body;
     if (!repoUrl) {
@@ -163,8 +170,8 @@ app.post('/api/agents/grant-evaluator/evaluate', requirePayment, async (req, res
   }
 });
 
-// Code Auditor - audit a repo
-app.post('/api/agents/code-auditor/audit', requirePayment, async (req, res) => {
+// Code Auditor
+app.post('/api/agents/code-auditor/audit', async (req, res) => {
   try {
     const { repoUrl, focusAreas } = req.body;
     if (!repoUrl) {
@@ -185,9 +192,8 @@ app.post('/api/agents/code-auditor/audit', requirePayment, async (req, res) => {
   }
 });
 
-// --- FREE DEMO ENDPOINTS (no payment, limited) ---
+// --- FREE DEMO ENDPOINTS (no payment required) ---
 
-// Free demo endpoint — shows the flow without payment
 app.post('/api/demo/evaluate', async (req, res) => {
   try {
     const { repoUrl } = req.body;
@@ -235,17 +241,20 @@ app.use('/ui', express.static(path.join(__dirname, '..', 'public')));
 
 // Start server
 app.listen(config.server.port, () => {
-  console.log(`\n🤖 AgentForge Platform running on http://localhost:${config.server.port}`);
-  console.log(`📋 API docs: http://localhost:${config.server.port}/`);
-  console.log(`🎨 Web UI: http://localhost:${config.server.port}/ui/`);
+  console.log(`\nAgentForge Platform running on http://localhost:${config.server.port}`);
+  console.log(`API docs: http://localhost:${config.server.port}/`);
+  console.log(`Web UI: http://localhost:${config.server.port}/ui/`);
   console.log(`\nRegistered agents: ${registeredAgents.length}`);
   if (registeredAgents.length > 0) {
     registeredAgents.forEach((a: any) => {
       console.log(`  - ${a.definition.name}: ${a.assetAddress}`);
     });
   }
-  console.log(`\nx402 payment network: ${config.x402Network}`);
-  console.log(`Price per request: ${PAYMENT_PRICE} USDC\n`);
+  console.log(`\nx402 payment:`);
+  console.log(`  Network: ${SOLANA_DEVNET}`);
+  console.log(`  Facilitator: ${FACILITATOR_URL}`);
+  console.log(`  Price: ${PAYMENT_PRICE} per request`);
+  console.log(`  Pay to: ${walletAddress}\n`);
 });
 
 export default app;
