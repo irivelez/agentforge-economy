@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentForge — AI Agents on Solana</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      background: #0a0a0f;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+    .container { max-width: 960px; margin: 0 auto; padding: 2rem; }
+    header {
+      text-align: center;
+      padding: 3rem 0 2rem;
+      border-bottom: 1px solid #1a1a2e;
+    }
+    h1 {
+      font-size: 2.5rem;
+      background: linear-gradient(135deg, #9945FF, #14F195);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+    .subtitle { color: #888; font-size: 0.9rem; }
+    .badges {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: #1a1a2e;
+      border: 1px solid #2a2a4e;
+      border-radius: 1rem;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.75rem;
+      color: #14F195;
+    }
+    .section { margin-top: 2.5rem; }
+    .section h2 {
+      font-size: 1.2rem;
+      color: #9945FF;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .agent-card {
+      background: #111122;
+      border: 1px solid #2a2a4e;
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+    .agent-card:hover { border-color: #9945FF; }
+    .agent-card h3 {
+      color: #14F195;
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+    }
+    .agent-card .desc { color: #999; font-size: 0.85rem; margin-bottom: 1rem; }
+    .agent-card .meta {
+      display: flex;
+      gap: 1.5rem;
+      font-size: 0.8rem;
+      color: #666;
+      flex-wrap: wrap;
+    }
+    .agent-card .meta span { display: flex; align-items: center; gap: 0.3rem; }
+    .agent-card .meta .label { color: #888; }
+    .agent-card .meta .value { color: #14F195; }
+    .onchain-link {
+      color: #9945FF;
+      text-decoration: none;
+      font-size: 0.75rem;
+      word-break: break-all;
+    }
+    .onchain-link:hover { text-decoration: underline; }
+    .try-section {
+      background: #111122;
+      border: 1px solid #2a2a4e;
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+    }
+    .form-group { margin-bottom: 1rem; }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: #888;
+      margin-bottom: 0.3rem;
+    }
+    input, select {
+      width: 100%;
+      background: #0a0a1a;
+      border: 1px solid #2a2a4e;
+      color: #e0e0e0;
+      padding: 0.6rem;
+      border-radius: 0.4rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #9945FF;
+    }
+    button {
+      background: linear-gradient(135deg, #9945FF, #14F195);
+      color: #000;
+      border: none;
+      padding: 0.7rem 1.5rem;
+      border-radius: 0.4rem;
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .result {
+      margin-top: 1.5rem;
+      background: #0a0a1a;
+      border: 1px solid #2a2a4e;
+      border-radius: 0.4rem;
+      padding: 1rem;
+      white-space: pre-wrap;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      max-height: 500px;
+      overflow-y: auto;
+      display: none;
+    }
+    .result.visible { display: block; }
+    .result .label-bar {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+      font-size: 0.75rem;
+    }
+    .result .label-bar .status { color: #14F195; }
+    .result .label-bar .time { color: #666; }
+    .flow-diagram {
+      background: #111122;
+      border: 1px solid #2a2a4e;
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      font-size: 0.8rem;
+      line-height: 2;
+    }
+    .flow-step {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.3rem 0;
+    }
+    .flow-step .num {
+      background: #9945FF;
+      color: #fff;
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      flex-shrink: 0;
+    }
+    .flow-step .arrow { color: #14F195; }
+    .x402-demo {
+      background: #1a1020;
+      border: 1px solid #9945FF44;
+      border-radius: 0.5rem;
+      padding: 1rem;
+      margin-top: 1rem;
+      font-size: 0.8rem;
+    }
+    .x402-demo code {
+      color: #14F195;
+      background: #0a0a1a;
+      padding: 0.1rem 0.3rem;
+      border-radius: 0.2rem;
+    }
+    .loading { color: #9945FF; }
+    footer {
+      margin-top: 3rem;
+      padding: 1.5rem 0;
+      border-top: 1px solid #1a1a2e;
+      text-align: center;
+      color: #444;
+      font-size: 0.75rem;
+    }
+    footer a { color: #9945FF; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AgentForge</h1>
+      <p class="subtitle">Agent-as-a-Service on Solana</p>
+      <div class="badges">
+        <span class="badge">Metaplex Agent Registry</span>
+        <span class="badge">x402 Payments</span>
+        <span class="badge">Solana Devnet</span>
+        <span class="badge">AI-Powered</span>
+      </div>
+    </header>
+
+    <div class="section">
+      <h2>How It Works</h2>
+      <div class="flow-diagram">
+        <div class="flow-step"><span class="num">1</span> Define an agent role (name, description, capabilities)</div>
+        <div class="flow-step"><span class="num">2</span> Register on Solana as MPL Core NFT via Metaplex Agent Registry</div>
+        <div class="flow-step"><span class="num">3</span> Agent gets on-chain identity + wallet</div>
+        <div class="flow-step"><span class="num">4</span> Expose service via x402 payment endpoint (HTTP 402)</div>
+        <div class="flow-step"><span class="num">5</span> Clients pay USDC <span class="arrow">-></span> Agent does work <span class="arrow">-></span> Returns result</div>
+      </div>
+      <div class="x402-demo">
+        <strong>x402 Payment Flow:</strong><br>
+        Client sends request <span class="arrow">-></span> Gets <code>402 Payment Required</code> with price/wallet<br>
+        Client signs Solana tx <span class="arrow">-></span> Sends in <code>X-402-Payment</code> header<br>
+        Server verifies <span class="arrow">-></span> Serves content <span class="arrow">-></span> Settles payment on-chain
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Registered Agents</h2>
+      <div id="agents-list">
+        <p class="loading">Loading agents...</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Try It</h2>
+      <div class="try-section">
+        <div class="form-group">
+          <label>Agent</label>
+          <select id="agent-select">
+            <option value="evaluate">Grant Evaluator — Project Evaluation</option>
+            <option value="audit">Code Auditor — Security Audit</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>GitHub Repository URL</label>
+          <input type="text" id="repo-url" placeholder="https://github.com/owner/repo" value="https://github.com/metaplex-foundation/mpl-core">
+        </div>
+        <button id="run-btn" onclick="runAgent()">Run Agent (Free Demo)</button>
+        <button id="x402-btn" onclick="showX402Flow()" style="margin-left:0.5rem; background: #2a2a4e; color: #9945FF;">Show x402 Flow</button>
+        <div class="result" id="result"></div>
+      </div>
+    </div>
+
+    <footer>
+      AgentForge — Built for Intelligence at the Frontier Hackathon 2026<br>
+      <a href="/">API Docs</a> &middot; Powered by Metaplex + x402 + Gemini
+    </footer>
+  </div>
+
+  <script>
+    async function loadAgents() {
+      try {
+        const res = await fetch('/');
+        const data = await res.json();
+        const container = document.getElementById('agents-list');
+
+        if (data.registry && data.registry.length > 0) {
+          container.innerHTML = data.registry.map((agent, i) => `
+            <div class="agent-card">
+              <h3>${data.agents[i]?.name || agent.name}</h3>
+              <p class="desc">${data.agents[i]?.description || ''}</p>
+              <div class="meta">
+                <span><span class="label">Price:</span> <span class="value">${data.agents[i]?.price || '0.01 USDC'}</span></span>
+                <span><span class="label">Endpoint:</span> <span class="value">${data.agents[i]?.endpoint || ''}</span></span>
+              </div>
+              <div style="margin-top:0.5rem">
+                <a class="onchain-link" href="${agent.explorerUrl}" target="_blank">
+                  On-chain: ${agent.assetAddress}
+                </a>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          container.innerHTML = data.agents.map(agent => `
+            <div class="agent-card">
+              <h3>${agent.name}</h3>
+              <p class="desc">${agent.description}</p>
+              <div class="meta">
+                <span><span class="label">Price:</span> <span class="value">${agent.price}</span></span>
+                <span><span class="label">Endpoint:</span> <span class="value">${agent.endpoint}</span></span>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch (e) {
+        document.getElementById('agents-list').innerHTML = '<p>Unable to load agents. Is the server running?</p>';
+      }
+    }
+
+    async function runAgent() {
+      const agent = document.getElementById('agent-select').value;
+      const repoUrl = document.getElementById('repo-url').value;
+      const resultDiv = document.getElementById('result');
+      const btn = document.getElementById('run-btn');
+
+      if (!repoUrl) return alert('Enter a GitHub repo URL');
+
+      btn.disabled = true;
+      btn.textContent = 'Running...';
+      resultDiv.classList.add('visible');
+      resultDiv.innerHTML = '<span class="loading">Agent is analyzing the repository... (this takes 10-30 seconds)</span>';
+
+      const startTime = Date.now();
+
+      try {
+        const res = await fetch(`/api/demo/${agent}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repoUrl }),
+        });
+        const data = await res.json();
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+
+        const output = agent === 'evaluate' ? data.evaluation : data.audit;
+
+        resultDiv.innerHTML = `<div class="label-bar">
+          <span class="status">Agent: ${data.agent} | Mode: ${data.mode || 'demo'}</span>
+          <span class="time">${elapsed}s</span>
+        </div>${output || JSON.stringify(data, null, 2)}`;
+      } catch (e) {
+        resultDiv.innerHTML = `<span style="color:#ff4444">Error: ${e.message}</span>`;
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Run Agent (Free Demo)';
+    }
+
+    async function showX402Flow() {
+      const repoUrl = document.getElementById('repo-url').value;
+      const resultDiv = document.getElementById('result');
+      resultDiv.classList.add('visible');
+
+      resultDiv.innerHTML = '<span class="loading">Requesting paid endpoint without payment...</span>';
+
+      try {
+        const res = await fetch('/api/agents/grant-evaluator/evaluate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repoUrl }),
+        });
+        const data = await res.json();
+
+        resultDiv.innerHTML = `<div class="label-bar">
+          <span class="status">HTTP ${res.status} — Payment Required</span>
+        </div>
+<strong>x402 Response:</strong>
+${JSON.stringify(data, null, 2)}
+
+<strong>What happens next (in production):</strong>
+1. Client wallet signs a Solana transaction for the required amount
+2. Transaction is sent in the X-402-Payment header
+3. Server verifies the transaction via x402 facilitator
+4. If valid, serves the content
+5. Facilitator settles the payment on-chain
+
+<strong>Try with payment header:</strong>
+curl -X POST ${location.origin}/api/agents/grant-evaluator/evaluate \\
+  -H "Content-Type: application/json" \\
+  -H "X-402-Payment: <signed-transaction>" \\
+  -d '{"repoUrl": "${repoUrl}"}'`;
+      } catch (e) {
+        resultDiv.innerHTML = `<span style="color:#ff4444">Error: ${e.message}</span>`;
+      }
+    }
+
+    loadAgents();
+  </script>
+</body>
+</html>

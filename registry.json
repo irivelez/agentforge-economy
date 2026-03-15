@@ -1,0 +1,26 @@
+[
+  {
+    "definition": {
+      "name": "AgentForge Grant Evaluator",
+      "description": "AI agent that evaluates open-source projects for grant funding. Analyzes GitHub repos for technical quality, innovation, impact potential, and ecosystem fit.",
+      "role": "grant-evaluator",
+      "endpoint": "/api/agents/grant-evaluator/evaluate",
+      "price": "0.01 USDC"
+    },
+    "assetAddress": "PENDING_ON_CHAIN_REGISTRATION",
+    "identityPda": "PENDING_ON_CHAIN_REGISTRATION",
+    "collectionAddress": ""
+  },
+  {
+    "definition": {
+      "name": "AgentForge Code Auditor",
+      "description": "AI agent that performs security and quality audits on code repositories. Checks for vulnerabilities, code quality, architecture patterns, and dependency health.",
+      "role": "code-auditor",
+      "endpoint": "/api/agents/code-auditor/audit",
+      "price": "0.01 USDC"
+    },
+    "assetAddress": "PENDING_ON_CHAIN_REGISTRATION",
+    "identityPda": "PENDING_ON_CHAIN_REGISTRATION",
+    "collectionAddress": ""
+  }
+]
