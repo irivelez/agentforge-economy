@@ -352,25 +352,43 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ repoUrl }),
         });
-        const data = await res.json();
+
+        // Decode the PAYMENT-REQUIRED header (real x402 protocol)
+        const paymentHeader = res.headers.get('PAYMENT-REQUIRED') || res.headers.get('payment-required');
+        let decoded = {};
+        if (paymentHeader) {
+          try { decoded = JSON.parse(atob(paymentHeader)); } catch {}
+        }
+
+        const accept = decoded.accepts?.[0] || {};
 
         resultDiv.innerHTML = `<div class="label-bar">
-          <span class="status">HTTP ${res.status} — Payment Required</span>
+          <span class="status">HTTP ${res.status} — Payment Required (real x402 protocol)</span>
         </div>
-<strong>x402 Response:</strong>
-${JSON.stringify(data, null, 2)}
+<strong>PAYMENT-REQUIRED Header (Base64-decoded):</strong>
+${JSON.stringify(decoded, null, 2)}
 
-<strong>What happens next (in production):</strong>
-1. Client wallet signs a Solana transaction for the required amount
-2. Transaction is sent in the X-402-Payment header
-3. Server verifies the transaction via x402 facilitator
-4. If valid, serves the content
-5. Facilitator settles the payment on-chain
+<strong style="color:#14F195">x402 Payment Details:</strong>
+  Protocol:      x402 v${decoded.x402Version || '?'}
+  Scheme:        ${accept.scheme || '?'}
+  Network:       ${accept.network || '?'}
+  Asset:         USDC (${accept.asset?.substring(0,8) || '?'}...)
+  Amount:        ${accept.amount || '?'} (0.01 USDC)
+  Pay To:        ${accept.payTo || '?'}
+  Fee Payer:     ${accept.extra?.feePayer || 'N/A'} (Coinbase pays gas!)
+  Timeout:       ${accept.maxTimeoutSeconds || '?'}s
 
-<strong>Try with payment header:</strong>
+<strong>What happens next:</strong>
+1. Client wallet signs a Solana USDC transfer transaction
+2. Transaction is Base64-encoded in PAYMENT-SIGNATURE header
+3. x402 facilitator at x402.org verifies the transaction
+4. Server serves the AI evaluation result
+5. Facilitator settles payment on-chain (Coinbase pays gas!)
+
+<strong>curl example:</strong>
 curl -X POST ${location.origin}/api/agents/grant-evaluator/evaluate \\
   -H "Content-Type: application/json" \\
-  -H "X-402-Payment: <signed-transaction>" \\
+  -H "PAYMENT-SIGNATURE: &lt;base64-signed-tx&gt;" \\
   -d '{"repoUrl": "${repoUrl}"}'`;
       } catch (e) {
         resultDiv.innerHTML = `<span style="color:#ff4444">Error: ${e.message}</span>`;
