@@ -1,0 +1,11 @@
+{
+  "name": "AgentForge Platform",
+  "description": "Agent-as-a-Service platform on Solana. AI agents registered on-chain via Metaplex Agent Registry, selling services via x402 payments.",
+  "image": "",
+  "external_url": "https://github.com/irinaab/metaplex-agent-platform",
+  "attributes": [
+    { "trait_type": "Platform", "value": "AgentForge" },
+    { "trait_type": "Network", "value": "Solana Devnet" },
+    { "trait_type": "Payment Protocol", "value": "x402" }
+  ]
+}
