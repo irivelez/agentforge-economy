@@ -74,48 +74,20 @@ async function main() {
     return;
   }
 
-  // Step 1: Create collection
-  console.log('\n--- Step 1: Creating Agent Collection ---');
-  let collection;
-  try {
-    collection = await createAgentCollection(umi);
-    console.log(`Collection address: ${collection.publicKey}`);
-  } catch (error: any) {
-    console.error(`Failed to create collection: ${error.message}`);
-    // Try without collection
-    console.log('Proceeding without collection...');
-  }
-
-  // Step 2: Register each agent
-  console.log('\n--- Step 2: Registering Agents ---');
+  // Register each agent (without collection to avoid mpl-core version mismatch)
+  console.log('\n--- Registering Agents On-Chain ---');
   const registeredAgents = [];
 
   for (const agentDef of AGENTS) {
     console.log(`\nRegistering: ${agentDef.name}...`);
     try {
-      const registered = await registerAgent(
-        umi,
-        agentDef,
-        collection?.publicKey?.toString(),
-      );
+      const registered = await registerAgent(umi, agentDef);
       registeredAgents.push(registered);
       console.log(`  Asset:    ${registered.assetAddress}`);
       console.log(`  Identity: ${registered.identityPda}`);
       console.log(`  Explorer: https://explorer.solana.com/address/${registered.assetAddress}?cluster=devnet`);
     } catch (error: any) {
       console.error(`  Failed: ${error.message}`);
-      // Try without collection
-      if (collection) {
-        console.log('  Retrying without collection...');
-        try {
-          const registered = await registerAgent(umi, agentDef);
-          registeredAgents.push(registered);
-          console.log(`  Asset:    ${registered.assetAddress}`);
-          console.log(`  Identity: ${registered.identityPda}`);
-        } catch (error2: any) {
-          console.error(`  Also failed: ${error2.message}`);
-        }
-      }
     }
   }
 

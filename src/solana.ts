@@ -12,6 +12,7 @@ import {
 import {
   generateSigner,
   keypairIdentity,
+  publicKey,
   type Umi,
   type KeypairSigner,
 } from '@metaplex-foundation/umi';
@@ -57,16 +58,42 @@ export interface RegisteredAgent {
 export async function createAgentCollection(umi: Umi): Promise<KeypairSigner> {
   const collection = generateSigner(umi);
 
-  const metadataUri = `https://raw.githubusercontent.com/irinaab/metaplex-agent-platform/main/metadata/collection.json`;
-
   await createCollectionV1(umi, {
     collection,
     name: 'AgentForge Platform',
-    uri: metadataUri,
+    uri: 'https://raw.githubusercontent.com/irinaab/metaplex-agent-platform/main/metadata/collection.json',
   }).sendAndConfirm(umi);
 
   console.log(`Collection created: ${collection.publicKey}`);
   return collection;
+}
+
+/**
+ * Build agent registration metadata JSON
+ */
+function buildAgentRegistrationUri(agentDef: AgentDefinition, assetAddress: string): string {
+  const metadata = {
+    type: 'agent-registration-v1',
+    name: agentDef.name,
+    description: agentDef.description,
+    image: '',
+    services: [
+      {
+        name: 'web',
+        endpoint: agentDef.endpoint,
+      },
+    ],
+    active: true,
+    registrations: [
+      {
+        agentId: assetAddress,
+        agentRegistry: 'solana:devnet:1DREGFgysWYxLnRnKQnwrxnJQeSMk2HmGaC6whw2B2p',
+      },
+    ],
+    supportedTrust: ['reputation'],
+  };
+
+  return `data:application/json,${encodeURIComponent(JSON.stringify(metadata))}`;
 }
 
 /**
@@ -79,13 +106,10 @@ export async function registerAgent(
 ): Promise<RegisteredAgent> {
   const asset = generateSigner(umi);
 
-  // Metadata URI — for hackathon, embed in the name/uri
-  const metadataUri = `data:application/json,${encodeURIComponent(JSON.stringify({
+  // Shorter URI for the NFT metadata
+  const nftUri = `data:application/json,${encodeURIComponent(JSON.stringify({
     name: agentDef.name,
     description: agentDef.description,
-    role: agentDef.role,
-    endpoint: agentDef.endpoint,
-    price: agentDef.price,
     image: '',
     attributes: [
       { trait_type: 'Role', value: agentDef.role },
@@ -94,33 +118,24 @@ export async function registerAgent(
     ],
   }))}`;
 
-  // Step 1: Create the MPL Core asset (NFT)
-  const createArgs: any = {
+  // Step 1: Create the MPL Core asset (NFT) — without collection to avoid version issues
+  await createV1(umi, {
     asset,
     name: agentDef.name,
-    uri: metadataUri,
-  };
+    uri: nftUri,
+  }).sendAndConfirm(umi);
+  console.log(`  Asset created: ${asset.publicKey}`);
 
-  if (collectionPubkey) {
-    const { publicKey } = await import('@metaplex-foundation/umi');
-    createArgs.collection = publicKey(collectionPubkey);
-    createArgs.authority = umi.payer;
-  }
+  // Step 2: Register the agent identity with registration URI (v0.2.0)
+  const registrationUri = buildAgentRegistrationUri(agentDef, asset.publicKey.toString());
 
-  await createV1(umi, createArgs).sendAndConfirm(umi);
-  console.log(`Asset created: ${asset.publicKey}`);
-
-  // Step 2: Register the agent identity
-  await registerIdentityV1(umi, {
+  await (registerIdentityV1 as any)(umi, {
     asset: asset.publicKey,
-    ...(collectionPubkey ? {
-      collection: (await import('@metaplex-foundation/umi')).publicKey(collectionPubkey),
-      authority: umi.payer,
-    } : {}),
+    agentRegistrationUri: registrationUri,
   }).sendAndConfirm(umi);
 
   const identityPda = findAgentIdentityV1Pda(umi, { asset: asset.publicKey });
-  console.log(`Identity registered: ${identityPda[0]}`);
+  console.log(`  Identity registered: ${identityPda[0]}`);
 
   return {
     definition: agentDef,
@@ -137,7 +152,6 @@ export async function verifyAgentRegistration(
   umi: Umi,
   assetAddress: string,
 ): Promise<boolean> {
-  const { publicKey } = await import('@metaplex-foundation/umi');
   const identity = await safeFetchAgentIdentityV1FromSeeds(umi, {
     asset: publicKey(assetAddress),
   });
