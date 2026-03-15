@@ -1,5 +1,5 @@
 /**
- * Register AI agents on Solana devnet via Metaplex Agent Registry
+ * Register 5 AI agents on Solana devnet via Metaplex Agent Registry
  *
  * Prerequisites:
  * 1. Set SOLANA_PRIVATE_KEY in .env (base58 encoded)
@@ -12,7 +12,6 @@ import { config } from './config.js';
 import {
   createUmiInstance,
   getWalletAddress,
-  createAgentCollection,
   registerAgent,
   generateNewKeypair,
   type AgentDefinition,
@@ -23,28 +22,48 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Agent definitions — the roles our platform offers
+// The 5 agents of the AgentForge Economy
 const AGENTS: AgentDefinition[] = [
   {
-    name: 'AgentForge Grant Evaluator',
-    description: 'AI agent that evaluates open-source projects for grant funding. Analyzes GitHub repos for technical quality, innovation, impact potential, and ecosystem fit. Returns structured evaluation with scores and funding recommendation.',
-    role: 'grant-evaluator',
-    endpoint: '/api/agents/grant-evaluator/evaluate',
+    name: 'AgentForge SCOUT',
+    description: 'Market Intelligence agent — analyzes market size, competitors, and timing for startup evaluation. Buys insights from FORGE and SIGNAL.',
+    role: 'scout-market-intelligence',
+    endpoint: '/agents/scout/market-analysis',
     price: '0.01 USDC',
   },
   {
-    name: 'AgentForge Code Auditor',
-    description: 'AI agent that performs security and quality audits on code repositories. Checks for vulnerabilities, code quality, architecture patterns, and dependency health. Returns audit report with risk rating.',
-    role: 'code-auditor',
-    endpoint: '/api/agents/code-auditor/audit',
+    name: 'AgentForge FORGE',
+    description: 'Technical Validation agent — assesses architecture feasibility, build complexity, and technical moat. Buys insights from SCOUT and NEXUS.',
+    role: 'forge-tech-validation',
+    endpoint: '/agents/forge/tech-validation',
     price: '0.01 USDC',
+  },
+  {
+    name: 'AgentForge SIGNAL',
+    description: 'Pitch & Narrative agent — evaluates pitch quality, narrative clarity, and persuasion strength. Buys insights from SCOUT and FORGE.',
+    role: 'signal-pitch-narrative',
+    endpoint: '/agents/signal/pitch-review',
+    price: '0.01 USDC',
+  },
+  {
+    name: 'AgentForge NEXUS',
+    description: 'Team & Network agent — evaluates team strength, skill gaps, and advisor needs. Buys insights from FORGE and SIGNAL.',
+    role: 'nexus-team-network',
+    endpoint: '/agents/nexus/team-assessment',
+    price: '0.01 USDC',
+  },
+  {
+    name: 'AgentForge ORACLE',
+    description: 'Deal Evaluator orchestrator — calls all 4 specialist agents, synthesizes into final investment recommendation. The main entry point for the agent economy.',
+    role: 'oracle-deal-evaluator',
+    endpoint: '/agents/oracle/evaluate',
+    price: '0.03 USDC',
   },
 ];
 
 async function main() {
-  console.log('=== AgentForge — On-Chain Agent Registration ===\n');
+  console.log('=== AgentForge Economy — On-Chain Agent Registration ===\n');
 
-  // Check for private key
   if (!config.solana.privateKey) {
     console.log('No SOLANA_PRIVATE_KEY found. Generating a new keypair...\n');
     const { publicKey, privateKey } = generateNewKeypair();
@@ -63,22 +82,36 @@ async function main() {
   console.log(`Wallet: ${walletAddress}`);
   console.log(`Network: Solana Devnet (${config.solana.rpcUrl})\n`);
 
-  // Check balance
   const balance = await umi.rpc.getBalance(umi.payer.publicKey);
   const solBalance = Number(balance.basisPoints) / 1e9;
   console.log(`Balance: ${solBalance} SOL`);
 
-  if (solBalance < 0.1) {
-    console.log(`\nInsufficient balance! Need at least 0.1 SOL.`);
+  if (solBalance < 0.2) {
+    console.log(`\nInsufficient balance! Need at least 0.2 SOL for 5 agents.`);
     console.log(`Run: solana airdrop 2 ${walletAddress} --url devnet`);
     return;
   }
 
-  // Register each agent (without collection to avoid mpl-core version mismatch)
-  console.log('\n--- Registering Agents On-Chain ---');
-  const registeredAgents = [];
+  // Load existing registry to avoid re-registering
+  const registryPath = path.join(__dirname, '..', 'registry.json');
+  let existingAgents: any[] = [];
+  try {
+    if (fs.existsSync(registryPath)) {
+      existingAgents = JSON.parse(fs.readFileSync(registryPath, 'utf-8'));
+    }
+  } catch {}
+
+  const existingRoles = new Set(existingAgents.map((a: any) => a.definition.role));
+
+  console.log('\n--- Registering 5 Agents On-Chain ---');
+  const registeredAgents = [...existingAgents];
 
   for (const agentDef of AGENTS) {
+    if (existingRoles.has(agentDef.role)) {
+      console.log(`\nSkipping ${agentDef.name} (already registered)`);
+      continue;
+    }
+
     console.log(`\nRegistering: ${agentDef.name}...`);
     try {
       const registered = await registerAgent(umi, agentDef);
@@ -91,14 +124,11 @@ async function main() {
     }
   }
 
-  // Save registry
-  const registryPath = path.join(__dirname, '..', 'registry.json');
   fs.writeFileSync(registryPath, JSON.stringify(registeredAgents, null, 2));
   console.log(`\n--- Registration Complete ---`);
-  console.log(`Registered ${registeredAgents.length}/${AGENTS.length} agents`);
+  console.log(`Registered ${registeredAgents.length}/${AGENTS.length} agents total`);
   console.log(`Registry saved to: registry.json`);
 
-  // Print summary
   console.log('\n=== Summary ===');
   for (const agent of registeredAgents) {
     console.log(`\n${agent.definition.name}:`);
@@ -108,7 +138,7 @@ async function main() {
     console.log(`  Price: ${agent.definition.price}`);
   }
 
-  console.log(`\nNext: Start the server with "npm run dev" to serve agent APIs`);
+  console.log(`\nNext: Start the server with "npx tsx src/server.ts"`);
 }
 
 main().catch(console.error);

@@ -22,5 +22,65 @@
     "assetAddress": "6LZjaWwrdzvAnrunEZaGxEe9gQzuzyhtisamZS3Sq3Nj",
     "identityPda": "4YGK3Q7LXf5ZLybZDs576dhEUVQqiSW3wGPpRVTpFWTX",
     "collectionAddress": ""
+  },
+  {
+    "definition": {
+      "name": "AgentForge SCOUT",
+      "description": "Market Intelligence agent — analyzes market size, competitors, and timing for startup evaluation. Buys insights from FORGE and SIGNAL.",
+      "role": "scout-market-intelligence",
+      "endpoint": "/agents/scout/market-analysis",
+      "price": "0.01 USDC"
+    },
+    "assetAddress": "2uimaTivS8hwBz4wJrKrH37VvaHPy2xBmH3SoneinuzS",
+    "identityPda": "8eY76wTa1xLRPRXrGXHnJXciTGCvqQKLCHC6V3auT9zT",
+    "collectionAddress": ""
+  },
+  {
+    "definition": {
+      "name": "AgentForge FORGE",
+      "description": "Technical Validation agent — assesses architecture feasibility, build complexity, and technical moat. Buys insights from SCOUT and NEXUS.",
+      "role": "forge-tech-validation",
+      "endpoint": "/agents/forge/tech-validation",
+      "price": "0.01 USDC"
+    },
+    "assetAddress": "Fm3QFUp3k5KaiZ6CUENMJe5KcnqpiWGQuioYvBoVKg67",
+    "identityPda": "DS8vF8Dhhxzr4zRVL4VXMGDA87MNnZW1fNjXGqHETL6p",
+    "collectionAddress": ""
+  },
+  {
+    "definition": {
+      "name": "AgentForge SIGNAL",
+      "description": "Pitch & Narrative agent — evaluates pitch quality, narrative clarity, and persuasion strength. Buys insights from SCOUT and FORGE.",
+      "role": "signal-pitch-narrative",
+      "endpoint": "/agents/signal/pitch-review",
+      "price": "0.01 USDC"
+    },
+    "assetAddress": "Hftbdp3p33DpsDwqGfden1WooXHjDNMrNqSZ2h5qudht",
+    "identityPda": "HSqtCgXBUCG74noS1SuFvzmDnpKokeVTxmZkKx5Ud16n",
+    "collectionAddress": ""
+  },
+  {
+    "definition": {
+      "name": "AgentForge NEXUS",
+      "description": "Team & Network agent — evaluates team strength, skill gaps, and advisor needs. Buys insights from FORGE and SIGNAL.",
+      "role": "nexus-team-network",
+      "endpoint": "/agents/nexus/team-assessment",
+      "price": "0.01 USDC"
+    },
+    "assetAddress": "AKZxr1R3KXx4hWNbcLmkmcCf8tZSk2jrQtaxF6zfbQRP",
+    "identityPda": "h3uDmQGjqjFBk6EaP23o9LTcomYsX4eubZDGZy12kbL",
+    "collectionAddress": ""
+  },
+  {
+    "definition": {
+      "name": "AgentForge ORACLE",
+      "description": "Deal Evaluator orchestrator — calls all 4 specialist agents, synthesizes into final investment recommendation. The main entry point for the agent economy.",
+      "role": "oracle-deal-evaluator",
+      "endpoint": "/agents/oracle/evaluate",
+      "price": "0.03 USDC"
+    },
+    "assetAddress": "HZY2ihqfUefKhN1R51rJrbkmfttWs6Jft6cD2Qm4G4Ru",
+    "identityPda": "4jE1jrBSZDXhZzWH532TV7LXKDkmWgD34mbtjoVHggYJ",
+    "collectionAddress": ""
   }
 ]

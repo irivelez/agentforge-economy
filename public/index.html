@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgentForge — AI Agents on Solana</title>
+  <title>AgentForge Economy — 5-Agent System on Solana</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -12,390 +12,535 @@
       color: #e0e0e0;
       min-height: 100vh;
     }
-    .container { max-width: 960px; margin: 0 auto; padding: 2rem; }
-    header {
-      text-align: center;
-      padding: 3rem 0 2rem;
-      border-bottom: 1px solid #1a1a2e;
-    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    header { text-align: center; padding: 2rem 0 1.5rem; border-bottom: 1px solid #1a1a2e; }
     h1 {
-      font-size: 2.5rem;
+      font-size: 2.2rem;
       background: linear-gradient(135deg, #9945FF, #14F195);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 0.5rem;
     }
-    .subtitle { color: #888; font-size: 0.9rem; }
-    .badges {
-      display: flex;
-      gap: 0.5rem;
-      justify-content: center;
-      margin-top: 1rem;
-      flex-wrap: wrap;
-    }
+    .subtitle { color: #888; font-size: 0.85rem; margin-top: 0.3rem; }
+    .badges { display: flex; gap: 0.5rem; justify-content: center; margin-top: 0.8rem; flex-wrap: wrap; }
     .badge {
-      background: #1a1a2e;
-      border: 1px solid #2a2a4e;
-      border-radius: 1rem;
-      padding: 0.3rem 0.8rem;
-      font-size: 0.75rem;
-      color: #14F195;
+      background: #1a1a2e; border: 1px solid #2a2a4e; border-radius: 1rem;
+      padding: 0.25rem 0.7rem; font-size: 0.7rem; color: #14F195;
     }
-    .section { margin-top: 2.5rem; }
-    .section h2 {
-      font-size: 1.2rem;
-      color: #9945FF;
-      margin-bottom: 1rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
+    h2 { font-size: 1.1rem; color: #9945FF; margin-bottom: 0.8rem; }
+    .section { margin-top: 2rem; }
+
+    /* Agent Network Diagram */
+    .network { position: relative; width: 100%; height: 320px; margin: 1rem 0; }
+    .agent-node {
+      position: absolute; width: 130px; text-align: center; cursor: default;
+      transition: transform 0.2s;
     }
-    .agent-card {
-      background: #111122;
-      border: 1px solid #2a2a4e;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      margin-bottom: 1rem;
-      transition: border-color 0.2s;
+    .agent-node:hover { transform: scale(1.05); }
+    .agent-icon {
+      width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 0.4rem;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; font-weight: bold; border: 2px solid;
     }
-    .agent-card:hover { border-color: #9945FF; }
-    .agent-card h3 {
-      color: #14F195;
-      font-size: 1.1rem;
-      margin-bottom: 0.5rem;
+    .agent-name { font-size: 0.8rem; font-weight: bold; }
+    .agent-role { font-size: 0.65rem; color: #888; }
+    .agent-price { font-size: 0.6rem; color: #14F195; margin-top: 0.15rem; }
+
+    .scout .agent-icon { background: #1a2a1a; border-color: #14F195; color: #14F195; }
+    .forge .agent-icon { background: #2a1a1a; border-color: #FF6B6B; color: #FF6B6B; }
+    .signal .agent-icon { background: #1a1a2a; border-color: #4ECDC4; color: #4ECDC4; }
+    .nexus .agent-icon { background: #2a2a1a; border-color: #FFE66D; color: #FFE66D; }
+    .oracle .agent-icon { background: #2a1a2a; border-color: #9945FF; color: #9945FF; width: 68px; height: 68px; font-size: 1.5rem; }
+
+    /* Positions: ORACLE center, 4 agents around */
+    .oracle { left: 50%; top: 40%; transform: translate(-50%, -50%); }
+    .scout  { left: 10%; top: 10%; }
+    .forge  { right: 10%; top: 10%; }
+    .signal { left: 10%; bottom: 10px; }
+    .nexus  { right: 10%; bottom: 10px; }
+
+    /* SVG connections */
+    .network svg {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
     }
-    .agent-card .desc { color: #999; font-size: 0.85rem; margin-bottom: 1rem; }
-    .agent-card .meta {
-      display: flex;
-      gap: 1.5rem;
-      font-size: 0.8rem;
-      color: #666;
-      flex-wrap: wrap;
+    .connection { stroke: #2a2a4e; stroke-width: 1.5; fill: none; }
+    .connection.active { stroke: #9945FF; stroke-width: 2; animation: pulse 1s ease-in-out; }
+    @keyframes pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+    /* Payment Flow */
+    .payment-flow {
+      background: #111122; border: 1px solid #2a2a4e; border-radius: 0.75rem;
+      padding: 1rem; max-height: 200px; overflow-y: auto;
     }
-    .agent-card .meta span { display: flex; align-items: center; gap: 0.3rem; }
-    .agent-card .meta .label { color: #888; }
-    .agent-card .meta .value { color: #14F195; }
-    .onchain-link {
-      color: #9945FF;
-      text-decoration: none;
-      font-size: 0.75rem;
-      word-break: break-all;
+    .payment-event {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.3rem 0; font-size: 0.75rem; border-bottom: 1px solid #1a1a2e;
+      animation: fadeIn 0.3s ease;
     }
-    .onchain-link:hover { text-decoration: underline; }
-    .try-section {
-      background: #111122;
-      border: 1px solid #2a2a4e;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
+    @keyframes fadeIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; } }
+    .payment-event .from { color: #FF6B6B; min-width: 55px; }
+    .payment-event .arrow { color: #9945FF; }
+    .payment-event .to { color: #14F195; min-width: 55px; }
+    .payment-event .amount { color: #FFE66D; min-width: 40px; }
+    .payment-event .skill { color: #888; }
+    .payment-event .time { color: #555; margin-left: auto; font-size: 0.65rem; }
+    .stats-bar {
+      display: flex; gap: 1.5rem; margin-bottom: 0.8rem;
     }
-    .form-group { margin-bottom: 1rem; }
-    label {
-      display: block;
-      font-size: 0.8rem;
-      color: #888;
-      margin-bottom: 0.3rem;
+    .stat {
+      background: #1a1a2e; border-radius: 0.5rem; padding: 0.5rem 1rem;
+      text-align: center; flex: 1;
     }
-    input, select {
-      width: 100%;
-      background: #0a0a1a;
-      border: 1px solid #2a2a4e;
-      color: #e0e0e0;
-      padding: 0.6rem;
-      border-radius: 0.4rem;
-      font-family: inherit;
-      font-size: 0.9rem;
+    .stat .val { font-size: 1.3rem; color: #14F195; font-weight: bold; }
+    .stat .lbl { font-size: 0.65rem; color: #888; }
+
+    /* Form */
+    .eval-form {
+      background: #111122; border: 1px solid #2a2a4e; border-radius: 0.75rem; padding: 1.2rem;
     }
-    input:focus, select:focus {
-      outline: none;
-      border-color: #9945FF;
+    .form-row { display: flex; gap: 0.8rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
+    .form-row .field { flex: 1; min-width: 200px; }
+    .form-row .field.wide { flex: 2; }
+    label { display: block; font-size: 0.7rem; color: #888; margin-bottom: 0.2rem; }
+    input, textarea, select {
+      width: 100%; background: #0a0a1a; border: 1px solid #2a2a4e; color: #e0e0e0;
+      padding: 0.5rem; border-radius: 0.3rem; font-family: inherit; font-size: 0.8rem;
     }
+    input:focus, textarea:focus { outline: none; border-color: #9945FF; }
+    textarea { resize: vertical; min-height: 50px; }
+    .btn-row { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
     button {
-      background: linear-gradient(135deg, #9945FF, #14F195);
-      color: #000;
-      border: none;
-      padding: 0.7rem 1.5rem;
-      border-radius: 0.4rem;
-      font-family: inherit;
-      font-weight: bold;
-      cursor: pointer;
-      font-size: 0.9rem;
-      transition: opacity 0.2s;
+      background: linear-gradient(135deg, #9945FF, #14F195); color: #000; border: none;
+      padding: 0.6rem 1.2rem; border-radius: 0.3rem; font-family: inherit;
+      font-weight: bold; cursor: pointer; font-size: 0.85rem; transition: opacity 0.2s;
     }
     button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .result {
-      margin-top: 1.5rem;
-      background: #0a0a1a;
-      border: 1px solid #2a2a4e;
-      border-radius: 0.4rem;
-      padding: 1rem;
-      white-space: pre-wrap;
-      font-size: 0.8rem;
-      line-height: 1.5;
-      max-height: 500px;
-      overflow-y: auto;
-      display: none;
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-secondary { background: #2a2a4e; color: #9945FF; }
+
+    /* Results */
+    .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-top: 1rem; }
+    .result-card {
+      background: #111122; border: 1px solid #2a2a4e; border-radius: 0.5rem; padding: 1rem;
+      animation: fadeIn 0.4s ease;
     }
-    .result.visible { display: block; }
-    .result .label-bar {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 0.5rem;
-      font-size: 0.75rem;
+    .result-card.oracle-card { grid-column: 1 / -1; border-color: #9945FF; }
+    .result-card h3 { font-size: 0.9rem; margin-bottom: 0.5rem; }
+    .result-card .score {
+      font-size: 1.8rem; font-weight: bold; float: right; margin-top: -0.3rem;
     }
-    .result .label-bar .status { color: #14F195; }
-    .result .label-bar .time { color: #666; }
-    .flow-diagram {
-      background: #111122;
-      border: 1px solid #2a2a4e;
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      font-size: 0.8rem;
-      line-height: 2;
+    .result-card .bullets { list-style: none; padding: 0; }
+    .result-card .bullets li {
+      font-size: 0.75rem; color: #ccc; padding: 0.2rem 0;
+      border-bottom: 1px solid #1a1a2e;
     }
-    .flow-step {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.3rem 0;
+    .result-card .enriched { font-size: 0.6rem; color: #666; margin-top: 0.4rem; }
+    .result-card .raw-toggle {
+      font-size: 0.65rem; color: #9945FF; cursor: pointer; margin-top: 0.4rem;
+      display: inline-block;
     }
-    .flow-step .num {
-      background: #9945FF;
-      color: #fff;
-      width: 1.5rem;
-      height: 1.5rem;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.7rem;
-      flex-shrink: 0;
+    .result-card .raw-content {
+      display: none; font-size: 0.7rem; color: #999; margin-top: 0.5rem;
+      white-space: pre-wrap; max-height: 200px; overflow-y: auto;
+      background: #0a0a1a; padding: 0.5rem; border-radius: 0.3rem;
     }
-    .flow-step .arrow { color: #14F195; }
-    .x402-demo {
-      background: #1a1020;
-      border: 1px solid #9945FF44;
-      border-radius: 0.5rem;
-      padding: 1rem;
-      margin-top: 1rem;
-      font-size: 0.8rem;
-    }
-    .x402-demo code {
-      color: #14F195;
-      background: #0a0a1a;
-      padding: 0.1rem 0.3rem;
-      border-radius: 0.2rem;
-    }
-    .loading { color: #9945FF; }
+    .result-card .raw-content.visible { display: block; }
+
+    .loading-text { color: #9945FF; font-size: 0.85rem; }
+    .error-text { color: #FF6B6B; }
+
+    /* Score color */
+    .score-high { color: #14F195; }
+    .score-mid { color: #FFE66D; }
+    .score-low { color: #FF6B6B; }
+
     footer {
-      margin-top: 3rem;
-      padding: 1.5rem 0;
-      border-top: 1px solid #1a1a2e;
-      text-align: center;
-      color: #444;
-      font-size: 0.75rem;
+      margin-top: 2rem; padding: 1rem 0; border-top: 1px solid #1a1a2e;
+      text-align: center; color: #444; font-size: 0.7rem;
     }
     footer a { color: #9945FF; text-decoration: none; }
+
+    @media (max-width: 700px) {
+      .results-grid { grid-template-columns: 1fr; }
+      .network { height: 400px; }
+      .scout, .forge, .signal, .nexus { position: relative; left: auto; right: auto; top: auto; bottom: auto; display: inline-block; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>AgentForge</h1>
-      <p class="subtitle">Agent-as-a-Service on Solana</p>
+      <h1>AgentForge Economy</h1>
+      <p class="subtitle">5-Agent System on Solana -- Agents Buy Skills From Each Other</p>
       <div class="badges">
         <span class="badge">Metaplex Agent Registry</span>
         <span class="badge">x402 Payments</span>
         <span class="badge">Solana Devnet</span>
-        <span class="badge">AI-Powered</span>
+        <span class="badge">5 AI Agents</span>
+        <span class="badge">Agent-to-Agent Economy</span>
       </div>
     </header>
 
+    <!-- Agent Network Diagram -->
     <div class="section">
-      <h2>How It Works</h2>
-      <div class="flow-diagram">
-        <div class="flow-step"><span class="num">1</span> Define an agent role (name, description, capabilities)</div>
-        <div class="flow-step"><span class="num">2</span> Register on Solana as MPL Core NFT via Metaplex Agent Registry</div>
-        <div class="flow-step"><span class="num">3</span> Agent gets on-chain identity + wallet</div>
-        <div class="flow-step"><span class="num">4</span> Expose service via x402 payment endpoint (HTTP 402)</div>
-        <div class="flow-step"><span class="num">5</span> Clients pay USDC <span class="arrow">-></span> Agent does work <span class="arrow">-></span> Returns result</div>
-      </div>
-      <div class="x402-demo">
-        <strong>x402 Payment Flow:</strong><br>
-        Client sends request <span class="arrow">-></span> Gets <code>402 Payment Required</code> with price/wallet<br>
-        Client signs Solana tx <span class="arrow">-></span> Sends in <code>X-402-Payment</code> header<br>
-        Server verifies <span class="arrow">-></span> Serves content <span class="arrow">-></span> Settles payment on-chain
+      <h2>Agent Network</h2>
+      <div class="network" id="network">
+        <svg id="connections"></svg>
+        <div class="agent-node oracle">
+          <div class="agent-icon">O</div>
+          <div class="agent-name">ORACLE</div>
+          <div class="agent-role">Deal Evaluator</div>
+          <div class="agent-price">$0.03</div>
+        </div>
+        <div class="agent-node scout">
+          <div class="agent-icon">S</div>
+          <div class="agent-name">SCOUT</div>
+          <div class="agent-role">Market Intel</div>
+          <div class="agent-price">$0.01</div>
+        </div>
+        <div class="agent-node forge">
+          <div class="agent-icon">F</div>
+          <div class="agent-name">FORGE</div>
+          <div class="agent-role">Tech Validation</div>
+          <div class="agent-price">$0.01</div>
+        </div>
+        <div class="agent-node signal">
+          <div class="agent-icon">Si</div>
+          <div class="agent-name">SIGNAL</div>
+          <div class="agent-role">Pitch & Narrative</div>
+          <div class="agent-price">$0.01</div>
+        </div>
+        <div class="agent-node nexus">
+          <div class="agent-icon">N</div>
+          <div class="agent-name">NEXUS</div>
+          <div class="agent-role">Team & Network</div>
+          <div class="agent-price">$0.01</div>
+        </div>
       </div>
     </div>
 
+    <!-- Evaluate a Startup -->
     <div class="section">
-      <h2>Registered Agents</h2>
-      <div id="agents-list">
-        <p class="loading">Loading agents...</p>
+      <h2>Evaluate a Startup</h2>
+      <div class="eval-form">
+        <div class="form-row">
+          <div class="field">
+            <label>Startup Name</label>
+            <input type="text" id="s-name" value="FastShip" />
+          </div>
+          <div class="field wide">
+            <label>Description</label>
+            <input type="text" id="s-desc" value="AI-powered logistics platform for last-mile delivery optimization" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Team</label>
+            <input type="text" id="s-team" value="Alice (ex-Uber eng lead), Bob (logistics PhD, 10yr supply chain)" />
+          </div>
+          <div class="field">
+            <label>Stage</label>
+            <select id="s-stage">
+              <option value="pre-seed" selected>Pre-seed</option>
+              <option value="seed">Seed</option>
+              <option value="series-a">Series A</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Ask (funding amount)</label>
+            <input type="text" id="s-ask" value="$500k" />
+          </div>
+          <div class="field">
+            <label>GitHub (optional)</label>
+            <input type="text" id="s-github" placeholder="https://github.com/owner/repo" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="run-btn" onclick="runEvaluation()">Run Full Evaluation (5 Agents)</button>
+          <button class="btn-secondary" onclick="showX402()">Show x402 Payment Flow</button>
+        </div>
       </div>
     </div>
 
+    <!-- Payment Economy -->
     <div class="section">
-      <h2>Try It</h2>
-      <div class="try-section">
-        <div class="form-group">
-          <label>Agent</label>
-          <select id="agent-select">
-            <option value="evaluate">Grant Evaluator — Project Evaluation</option>
-            <option value="audit">Code Auditor — Security Audit</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>GitHub Repository URL</label>
-          <input type="text" id="repo-url" placeholder="https://github.com/owner/repo" value="https://github.com/metaplex-foundation/mpl-core">
-        </div>
-        <button id="run-btn" onclick="runAgent()">Run Agent (Free Demo)</button>
-        <button id="x402-btn" onclick="showX402Flow()" style="margin-left:0.5rem; background: #2a2a4e; color: #9945FF;">Show x402 Flow</button>
-        <div class="result" id="result"></div>
+      <h2>Agent Economy -- Live Payment Flow</h2>
+      <div class="stats-bar">
+        <div class="stat"><div class="val" id="stat-payments">0</div><div class="lbl">Payments</div></div>
+        <div class="stat"><div class="val" id="stat-value">$0.00</div><div class="lbl">Total Value</div></div>
+        <div class="stat"><div class="val" id="stat-agents">5</div><div class="lbl">Active Agents</div></div>
       </div>
+      <div class="payment-flow" id="payment-flow">
+        <div style="color:#555; font-size:0.75rem; text-align:center; padding:1rem;">
+          Run an evaluation to see agent-to-agent payments flow in real-time
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="section" id="results-section" style="display:none;">
+      <h2>Evaluation Results</h2>
+      <div class="results-grid" id="results-grid"></div>
     </div>
 
     <footer>
-      AgentForge — Built for Intelligence at the Frontier Hackathon 2026<br>
-      <a href="/">API Docs</a> &middot; Powered by Metaplex + x402 + Gemini
+      AgentForge Economy -- Built for Intelligence at the Frontier Hackathon 2026<br>
+      <a href="/">API</a> | Powered by Metaplex + x402 + Gemini on Solana
     </footer>
   </div>
 
   <script>
-    async function loadAgents() {
-      try {
-        const res = await fetch('/');
-        const data = await res.json();
-        const container = document.getElementById('agents-list');
+    // Draw SVG connections between agents
+    function drawConnections() {
+      const svg = document.getElementById('connections');
+      const net = document.getElementById('network');
+      const rect = net.getBoundingClientRect();
 
-        if (data.registry && data.registry.length > 0) {
-          container.innerHTML = data.registry.map((agent, i) => `
-            <div class="agent-card">
-              <h3>${data.agents[i]?.name || agent.name}</h3>
-              <p class="desc">${data.agents[i]?.description || ''}</p>
-              <div class="meta">
-                <span><span class="label">Price:</span> <span class="value">${data.agents[i]?.price || '0.01 USDC'}</span></span>
-                <span><span class="label">Endpoint:</span> <span class="value">${data.agents[i]?.endpoint || ''}</span></span>
-              </div>
-              <div style="margin-top:0.5rem">
-                <a class="onchain-link" href="${agent.explorerUrl}" target="_blank">
-                  On-chain: ${agent.assetAddress}
-                </a>
-              </div>
-            </div>
-          `).join('');
-        } else {
-          container.innerHTML = data.agents.map(agent => `
-            <div class="agent-card">
-              <h3>${agent.name}</h3>
-              <p class="desc">${agent.description}</p>
-              <div class="meta">
-                <span><span class="label">Price:</span> <span class="value">${agent.price}</span></span>
-                <span><span class="label">Endpoint:</span> <span class="value">${agent.endpoint}</span></span>
-              </div>
-            </div>
-          `).join('');
-        }
-      } catch (e) {
-        document.getElementById('agents-list').innerHTML = '<p>Unable to load agents. Is the server running?</p>';
+      function center(cls) {
+        const el = net.querySelector('.' + cls);
+        if (!el) return { x: 0, y: 0 };
+        const r = el.getBoundingClientRect();
+        return {
+          x: r.left - rect.left + r.width / 2,
+          y: r.top - rect.top + r.height / 2
+        };
+      }
+
+      const agents = ['scout', 'forge', 'signal', 'nexus'];
+      const oraclePos = center('oracle');
+
+      // Connections: oracle -> all 4, plus cross-connections
+      const links = [
+        ['oracle', 'scout'], ['oracle', 'forge'], ['oracle', 'signal'], ['oracle', 'nexus'],
+        ['scout', 'forge'], ['scout', 'signal'],
+        ['forge', 'nexus'], ['forge', 'signal'],
+        ['signal', 'nexus'], ['scout', 'nexus'],
+      ];
+
+      let svgContent = '';
+      links.forEach(([a, b]) => {
+        const p1 = center(a);
+        const p2 = center(b);
+        svgContent += `<line class="connection" data-from="${a}" data-to="${b}" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" />`;
+      });
+      svg.innerHTML = svgContent;
+    }
+
+    setTimeout(drawConnections, 100);
+    window.addEventListener('resize', drawConnections);
+
+    // Score color
+    function scoreColor(s) {
+      if (s >= 7) return 'score-high';
+      if (s >= 5) return 'score-mid';
+      return 'score-low';
+    }
+
+    // Payment flow display
+    let paymentEvents = [];
+    function addPaymentEvent(evt) {
+      paymentEvents.push(evt);
+      renderPayments();
+      // Animate connection
+      const svg = document.getElementById('connections');
+      const fromName = evt.from.toLowerCase();
+      const toName = evt.to.toLowerCase();
+      const line = svg.querySelector(`[data-from="${fromName}"][data-to="${toName}"], [data-from="${toName}"][data-to="${fromName}"]`);
+      if (line) {
+        line.classList.add('active');
+        setTimeout(() => line.classList.remove('active'), 1200);
       }
     }
 
-    async function runAgent() {
-      const agent = document.getElementById('agent-select').value;
-      const repoUrl = document.getElementById('repo-url').value;
-      const resultDiv = document.getElementById('result');
+    function renderPayments() {
+      const container = document.getElementById('payment-flow');
+      const html = paymentEvents.map(e => `
+        <div class="payment-event">
+          <span class="from">${e.from}</span>
+          <span class="arrow">-></span>
+          <span class="to">${e.to}</span>
+          <span class="amount">${e.amount}</span>
+          <span class="skill">${e.skill}</span>
+          <span class="time">${new Date(e.timestamp).toLocaleTimeString()}</span>
+        </div>
+      `).reverse().join('');
+      container.innerHTML = html || '<div style="color:#555;font-size:0.75rem;text-align:center;padding:1rem;">No payments yet</div>';
+
+      // Update stats
+      document.getElementById('stat-payments').textContent = paymentEvents.length;
+      const total = paymentEvents.reduce((s, e) => s + parseFloat(e.amount.replace('$', '')), 0);
+      document.getElementById('stat-value').textContent = '$' + total.toFixed(2);
+    }
+
+    // Build startup object from form
+    function getStartup() {
+      return {
+        name: document.getElementById('s-name').value,
+        description: document.getElementById('s-desc').value,
+        team: document.getElementById('s-team').value,
+        stage: document.getElementById('s-stage').value,
+        ask: document.getElementById('s-ask').value,
+        github: document.getElementById('s-github').value || undefined,
+      };
+    }
+
+    // Run full evaluation
+    async function runEvaluation() {
       const btn = document.getElementById('run-btn');
-
-      if (!repoUrl) return alert('Enter a GitHub repo URL');
-
       btn.disabled = true;
-      btn.textContent = 'Running...';
-      resultDiv.classList.add('visible');
-      resultDiv.innerHTML = '<span class="loading">Agent is analyzing the repository... (this takes 10-30 seconds)</span>';
+      btn.textContent = 'Evaluating... (5 agents working)';
 
+      const resultsSection = document.getElementById('results-section');
+      const resultsGrid = document.getElementById('results-grid');
+      resultsSection.style.display = 'block';
+      resultsGrid.innerHTML = '<div class="result-card oracle-card"><p class="loading-text">ORACLE is dispatching to 4 specialist agents... each agent enriches from 2 others... (12 AI calls total, ~15-30s)</p></div>';
+
+      // Clear old payments for this evaluation
+      paymentEvents = [];
+      renderPayments();
+
+      const startup = getStartup();
       const startTime = Date.now();
 
       try {
-        const res = await fetch(`/api/demo/${agent}`, {
+        const res = await fetch('/demo/evaluate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ repoUrl }),
+          body: JSON.stringify({ startup, depth: 1 }),
         });
         const data = await res.json();
         const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
 
-        const output = agent === 'evaluate' ? data.evaluation : data.audit;
+        if (!data.success) {
+          resultsGrid.innerHTML = `<div class="result-card oracle-card"><p class="error-text">Error: ${data.error || 'Unknown error'}</p></div>`;
+          btn.disabled = false;
+          btn.textContent = 'Run Full Evaluation (5 Agents)';
+          return;
+        }
 
-        resultDiv.innerHTML = `<div class="label-bar">
-          <span class="status">Agent: ${data.agent} | Mode: ${data.mode || 'demo'}</span>
-          <span class="time">${elapsed}s</span>
-        </div>${output || JSON.stringify(data, null, 2)}`;
+        // Fetch payments from server
+        const paymentsRes = await fetch('/api/payments');
+        const paymentsData = await paymentsRes.json();
+        paymentEvents = paymentsData.payments || [];
+        renderPayments();
+
+        // Render agent results
+        const agentOrder = ['SCOUT', 'FORGE', 'SIGNAL', 'NEXUS'];
+        let html = '';
+
+        agentOrder.forEach(name => {
+          const r = data.agents[name];
+          if (!r) return;
+          const cls = name.toLowerCase();
+          html += `
+            <div class="result-card">
+              <h3 style="color:var(--c-${cls})">${r.agent}</h3>
+              <div class="score ${scoreColor(r.score)}">${r.score}/10</div>
+              <ul class="bullets">
+                ${r.bullets.map(b => `<li>- ${b}</li>`).join('')}
+              </ul>
+              ${r.enrichments_used?.length ? `<div class="enriched">Enriched from: ${r.enrichments_used.join(', ')}</div>` : ''}
+              <span class="raw-toggle" onclick="this.nextElementSibling.classList.toggle('visible')">[show full analysis]</span>
+              <div class="raw-content">${(r.raw || '').replace(/</g, '&lt;')}</div>
+            </div>
+          `;
+        });
+
+        // Oracle card
+        const o = data.oracle;
+        html += `
+          <div class="result-card oracle-card">
+            <h3 style="color:#9945FF">ORACLE -- Final Verdict</h3>
+            <div class="score ${scoreColor(o.score)}">${o.score}/10</div>
+            <ul class="bullets">
+              ${o.bullets.map(b => `<li>- ${b}</li>`).join('')}
+            </ul>
+            <div class="enriched">Synthesized from: ${o.enrichments_used?.join(', ')}</div>
+            <div style="margin-top:0.5rem; font-size:0.7rem; color:#888;">
+              Economy: ${data.economy.totalCalls} agent calls | ${data.economy.totalSpent} spent | ${elapsed}s
+            </div>
+            <span class="raw-toggle" onclick="this.nextElementSibling.classList.toggle('visible')">[show full analysis]</span>
+            <div class="raw-content">${(o.raw || '').replace(/</g, '&lt;')}</div>
+          </div>
+        `;
+
+        resultsGrid.innerHTML = html;
       } catch (e) {
-        resultDiv.innerHTML = `<span style="color:#ff4444">Error: ${e.message}</span>`;
+        resultsGrid.innerHTML = `<div class="result-card oracle-card"><p class="error-text">Error: ${e.message}</p></div>`;
       }
 
       btn.disabled = false;
-      btn.textContent = 'Run Agent (Free Demo)';
+      btn.textContent = 'Run Full Evaluation (5 Agents)';
     }
 
-    async function showX402Flow() {
-      const repoUrl = document.getElementById('repo-url').value;
-      const resultDiv = document.getElementById('result');
-      resultDiv.classList.add('visible');
+    // Show x402 payment flow
+    async function showX402() {
+      const resultsSection = document.getElementById('results-section');
+      const resultsGrid = document.getElementById('results-grid');
+      resultsSection.style.display = 'block';
 
-      resultDiv.innerHTML = '<span class="loading">Requesting paid endpoint without payment...</span>';
+      resultsGrid.innerHTML = '<div class="result-card oracle-card"><p class="loading-text">Requesting paid endpoint without payment...</p></div>';
 
       try {
-        const res = await fetch('/api/agents/grant-evaluator/evaluate', {
+        const startup = getStartup();
+        const res = await fetch('/agents/oracle/evaluate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ repoUrl }),
+          body: JSON.stringify({ startup }),
         });
 
-        // Decode the PAYMENT-REQUIRED header (real x402 protocol)
         const paymentHeader = res.headers.get('PAYMENT-REQUIRED') || res.headers.get('payment-required');
         let decoded = {};
         if (paymentHeader) {
           try { decoded = JSON.parse(atob(paymentHeader)); } catch {}
         }
-
         const accept = decoded.accepts?.[0] || {};
 
-        resultDiv.innerHTML = `<div class="label-bar">
-          <span class="status">HTTP ${res.status} — Payment Required (real x402 protocol)</span>
-        </div>
-<strong>PAYMENT-REQUIRED Header (Base64-decoded):</strong>
-${JSON.stringify(decoded, null, 2)}
+        resultsGrid.innerHTML = `
+          <div class="result-card oracle-card">
+            <h3 style="color:#FF6B6B">HTTP ${res.status} -- Payment Required</h3>
+            <p style="font-size:0.8rem; margin:0.5rem 0;">The ORACLE endpoint requires x402 payment. Here's the real protocol response:</p>
+            <pre style="background:#0a0a1a; padding:0.8rem; border-radius:0.3rem; font-size:0.7rem; overflow-x:auto; color:#ccc;">
+x402 Payment Details:
+  Protocol:    x402 v${decoded.x402Version || '?'}
+  Scheme:      ${accept.scheme || '?'}
+  Network:     ${accept.network || '?'}
+  Amount:      $0.03 USDC
+  Pay To:      ${accept.payTo || '?'}
+  Fee Payer:   ${accept.extra?.feePayer || 'Coinbase (gas-free!)'}
 
-<strong style="color:#14F195">x402 Payment Details:</strong>
-  Protocol:      x402 v${decoded.x402Version || '?'}
-  Scheme:        ${accept.scheme || '?'}
-  Network:       ${accept.network || '?'}
-  Asset:         USDC (${accept.asset?.substring(0,8) || '?'}...)
-  Amount:        ${accept.amount || '?'} (0.01 USDC)
-  Pay To:        ${accept.payTo || '?'}
-  Fee Payer:     ${accept.extra?.feePayer || 'N/A'} (Coinbase pays gas!)
-  Timeout:       ${accept.maxTimeoutSeconds || '?'}s
+How it works:
+  1. Client wallet signs a Solana USDC transfer tx
+  2. Tx is Base64-encoded in PAYMENT-SIGNATURE header
+  3. x402 facilitator verifies the transaction
+  4. Server runs the 5-agent evaluation
+  5. Facilitator settles payment on-chain
 
-<strong>What happens next:</strong>
-1. Client wallet signs a Solana USDC transfer transaction
-2. Transaction is Base64-encoded in PAYMENT-SIGNATURE header
-3. x402 facilitator at x402.org verifies the transaction
-4. Server serves the AI evaluation result
-5. Facilitator settles payment on-chain (Coinbase pays gas!)
-
-<strong>curl example:</strong>
-curl -X POST ${location.origin}/api/agents/grant-evaluator/evaluate \\
-  -H "Content-Type: application/json" \\
-  -H "PAYMENT-SIGNATURE: &lt;base64-signed-tx&gt;" \\
-  -d '{"repoUrl": "${repoUrl}"}'`;
+For demo purposes, use POST /demo/evaluate (free)
+            </pre>
+            <p style="font-size:0.7rem; color:#888; margin-top:0.5rem;">
+              Raw PAYMENT-REQUIRED header (base64-decoded):
+            </p>
+            <pre style="background:#0a0a1a; padding:0.5rem; border-radius:0.3rem; font-size:0.6rem; overflow-x:auto; color:#666; max-height:150px;">${JSON.stringify(decoded, null, 2)}</pre>
+          </div>
+        `;
       } catch (e) {
-        resultDiv.innerHTML = `<span style="color:#ff4444">Error: ${e.message}</span>`;
+        resultsGrid.innerHTML = `<div class="result-card oracle-card"><p class="error-text">Error: ${e.message}</p></div>`;
       }
     }
 
-    loadAgents();
+    // Load initial payment stats
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/payments');
+        const data = await res.json();
+        paymentEvents = data.payments || [];
+        renderPayments();
+      } catch {}
+    }
+    loadStats();
   </script>
 </body>
 </html>
